@@ -145,14 +145,12 @@ func test_connect_fallback_methods_return_not_logged_on() -> void:
 	var calls: Array = [
 		_bg.request_token("sapi"),
 		_bg.logout(),
-		_bg.report_bug("test bug", "0.1.0", "linux", "x86_64", "log text"),
 		_bg.bug_notices(),
 		_bg.ack_bug_notices("[]"),
 		_bg.ownership(),
 		_bg.progress(),
 		_bg.unlock_achievement("first_win"),
 		_bg.set_stat("kills", 5),
-		_bg.record_event("level_start"),
 		_bg.patch_notices(),
 		_bg.ack_patch_notices("[]"),
 		_bg.transfer_item("{}"),
@@ -164,6 +162,17 @@ func test_connect_fallback_methods_return_not_logged_on() -> void:
 		_bg.send_chat("hello"),
 		_bg.get_lobby_data("lobby-1"),
 	]
+	var report: Dictionary = _bg.report_bug("test bug", "0.1.0", "linux", "x86_64", "log text")
+	var event: Dictionary = _bg.record_event("level_start")
+	if _bg.has_method("set_consent"):
+		assert_false(bool(report.get("ok", true)), "Unconfigured bug reports should fail")
+		assert_eq(report.get("code", ""), "not_configured", "Reports require game and build configuration")
+		assert_true(bool(event.get("ok", false)), "An event without consent should be a no-op")
+		assert_false(bool(event.get("queued", true)), "An event without consent must not be queued")
+		assert_eq(event.get("reason", ""), "consent_required", "Missing consent should be explicit")
+	else:
+		# Older versions use the signed-in API for both calls.
+		calls.append_array([report, event])
 	for res in calls:
 		assert_typeof(res, TYPE_DICTIONARY, "connect fallback call should return a Dictionary")
 		assert_false(bool(res.get("ok", true)), "connect fallback call should fail when logged out")
