@@ -1,5 +1,5 @@
 """The consent window, the bug form and the library on Windows and Linux: python desk.py GAMES"""
-import json, os, pathlib, shutil, subprocess, sys
+import json, os, pathlib, re, shutil, subprocess, sys
 import stand_in
 WINDOWS = sys.platform == "win32"; SYSTEM = "Windows" if WINDOWS else "Linux"
 games = pathlib.Path(sys.argv[1]).resolve(); game = games / ("game.exe" if WINDOWS else "game.x86_64"); game.chmod(0o755)
@@ -25,5 +25,5 @@ stand_in.start(games)
 for case in ("before", "layer", "view", "camera_before", "camera_layer", "camera_view", "answered_before", "answered_layer"):
     text = play("placed", "1152x648", T_CASE=case)
     if case.startswith("answered"): check(("window on the screen " + ("true" if case.endswith("before") else "false")) in text, case + ": as expected")
-    else: check(("covers [P: (0.0, 0.0), S: (1152.0, 648.0)]" in text) == (not case.endswith("before")), case + ": as expected", text[-600:])
+    else: check(((lambda n: abs(n[0]) + abs(n[1]) + abs(n[2] - 1152) + abs(n[3] - 648) < 0.1)([float(x) for x in re.findall(r"-?[0-9.]+", text.split(" covers ")[1].split(" of ")[0])])) == (not case.endswith("before")), case + ": as expected", text[-600:])
 print("RESULT", len(bad), "failures"); sys.exit(bool(bad))
