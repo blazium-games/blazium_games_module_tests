@@ -34,7 +34,7 @@ def swipe_to(name, box):
         adb("shell", f"input swipe {x} {a} {x} {z} 400"); time.sleep(1)
     return where(), False
 def begin(mode):
-    adb("shell", f"am force-stop {P}"); adb("shell", f"pm clear {P}"); adb("logcat", "-c"); adb("shell", f"setprop debug.t193.mode {mode}"); adb("shell", f"monkey -p {P} -c android.intent.category.LAUNCHER 1")
+    adb("shell", f"am force-stop {P}"); adb("shell", f"pm clear {P}"); adb("logcat", "-c"); adb("shell", f"setprop debug.t193.mode {mode}"); adb("shell", f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p {P}")
     for _ in range(60):
         if any(l.startswith("T193 WHERE") or "STOP" in l for l in log()): break
         time.sleep(1)
