@@ -25,6 +25,7 @@ stand_in.start(games)
 for size in ["390x700"] + ([] if WINDOWS else ["1360x768"]):
     play("consent", size)
     stand_in.got.clear(); play("form", size); stand_in.judge(check, f"form at {size}", shots / f"form-{size}-received.jpg")
+play("look", "390x700")
 name = "blazium_api64.dll" if WINDOWS else "libblazium_api.so"
 for kind, flags, more in (("new", [], {}), ("refusing", [], {"STUB_REFUSE": "1"}), ("older", ["-DOLD"], {})):
     folder = pathlib.Path("lib-" + kind).resolve(); folder.mkdir(); shutil.copy(game, folder); program = folder / game.name

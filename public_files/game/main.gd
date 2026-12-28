@@ -87,6 +87,7 @@ func _ready() -> void:
 	match mode:
 		"consent": await consent()
 		"form": await form()
+		"look": await own_look()
 		"library": await library()
 		"sessions": await sessions()
 	say("ended")
@@ -206,6 +207,33 @@ func form() -> void:
 			await frames()
 		check(not made.is_open() and not get_tree().paused, "a tap on Close closes the form, and the game goes on")
 		say("result %s" % [results])
+
+func own_look() -> void:
+	# The form with the words and the colors of the game.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var words := Translation.new()
+	words.locale = "de"
+	for pair in [["Report a bug", "Fehler melden"], ["What happened, and what did you expect?", "Was ist passiert, und was hast du erwartet?"], ["Send this picture", "Dieses Bild senden"], ["Send", "Senden"], ["Cancel", "Abbrechen"]]:
+		words.add_message(pair[0], pair[1])
+	TranslationServer.add_translation(words)
+	TranslationServer.set_locale("de")
+	var look_theme := Theme.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("5b2a86")
+	look_theme.set_stylebox("panel", "PanelContainer", box)
+	look_theme.set_color("font_color", "Label", Color("ffd700"))
+	var made: CanvasLayer = ClassDB.instantiate("BlaziumBugReportForm")
+	made.form_theme = look_theme
+	add_child(made)
+	made.open("")
+	await frames(15)
+	var root: Control = made.get_child(0, true)
+	var title: Label = root.find_child("Title", true, false)
+	check(title.atr(title.text) == "Fehler melden", "the form takes the translation of the game", title.atr(title.text))
+	await shot("look-%d" % get_viewport_rect().size.x)
+	var corner: Vector2 = root.find_child("Panel", true, false).get_global_rect().position + Vector2(8, 8)
+	var seen := get_viewport().get_texture().get_image().get_pixelv(Vector2i(corner))
+	check(absf(seen.r - box.bg_color.r) + absf(seen.g - box.bg_color.g) + absf(seen.b - box.bg_color.b) < 0.05, "the form has the color of the game's theme", seen)
 
 func library() -> void:
 	var image := get_viewport().get_texture().get_image()
