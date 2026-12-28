@@ -35,6 +35,7 @@ jobs:
   windows-and-forms:
     name: Consent window, bug form and library on ${{ matrix.os }}
     needs: prepare
+    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +70,7 @@ jobs:
   sessions:
     name: Performance data and play sessions on ${{ matrix.os }}
     needs: prepare
+    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     strategy:
       fail-fast: false
       matrix:

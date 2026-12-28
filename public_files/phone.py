@@ -10,11 +10,15 @@ def check(good, text, more=""):
 def log(): return [l[l.index("T193"):] for l in adb("logcat", "-d").splitlines() if "T193" in l]
 def where():
     """Where things are now. Waits for a line that is new."""
-    before = sum(l.startswith("T193 WHERE") for l in log())
+    looks = lambda lines: [int(l.split()[2]) for l in lines if l.startswith("T193 LOOKED")]
+    before = max(looks(log()), default=0)
     for _ in range(40):
-        rows = [l for l in log() if l.startswith("T193 WHERE")]
-        if len(rows) > before + 1:
-            return json.loads(rows[-1][11:])
+        lines = log(); last = max(looks(lines), default=0)
+        if last > before + 1:
+            out = {}
+            for l in lines:
+                if l.startswith(f"T193 WHERE {last} "): out.update(json.loads(l.split(" ", 3)[3]))
+            return out
         time.sleep(0.4)
     return {}
 def picture(name): (shots / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", raw=True))
@@ -41,7 +45,7 @@ def end(mode):
     lines = log()
     for l in lines:
         if l.startswith(("T193 PASS", "T193 FAIL")): check(l[5:9] == "PASS", l[10:], l)
-        elif not l.startswith("T193 WHERE"): print("  ", l[:500])
+        elif not l.startswith(("T193 WHERE", "T193 LOOKED")): print("  ", l[:500])
     check(any("T193 ended" in l for l in lines), f"{mode} ran to its end", adb("logcat", "-d")[-1500:])
 stand_in.start(games)
 begin("consent"); now = where(); print("   screen", now.get("screen")); picture("phone-consent-1")

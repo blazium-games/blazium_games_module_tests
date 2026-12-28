@@ -8,6 +8,7 @@ const WORDS := {
 var analytics: Object = Engine.get_singleton("Analytics")
 var games: Object = Engine.get_singleton("BlaziumGames")
 var phone := OS.get_name() == "Android"
+var look := 0
 
 func say(text: String) -> void:
 	print("T193 ", text)
@@ -149,7 +150,11 @@ func follow(node: Node, over: Callable) -> void:
 					where[control.name].append(control.text)
 		where["screen"] = [int(get_viewport_rect().size.x), int(get_viewport_rect().size.y)]
 		where["keyboard"] = [DisplayServer.virtual_keyboard_get_height()]
-		say("WHERE " + JSON.stringify(where))
+		# Android cuts a long line of the log, so each thing has its own.
+		look += 1
+		for what: String in where:
+			say("WHERE %d %s" % [look, JSON.stringify({what: where[what]})])
+		say("LOOKED %d" % look)
 		await get_tree().create_timer(0.7, true).timeout
 
 func form() -> void:
