@@ -89,6 +89,7 @@ func _ready() -> void:
 		"form": await form()
 		"look": await own_look()
 		"library": await library()
+		"placed": await placed()
 		"sessions": await sessions()
 	say("ended")
 	get_tree().quit()
@@ -267,3 +268,44 @@ func sessions() -> void:
 	analytics.track("mark_after", {"mark": c + "-after"})
 	await get_tree().create_timer(float(OS.get_environment("T_SEC"))).timeout
 	say("SESSION " + String(analytics.get_resolved_config().get("session_id", "")))
+
+func placed() -> void:
+	# The examples of the docs, directly under this Node2D. T_CASE says which one.
+	var c := OS.get_environment("T_CASE")
+	var Analytics := analytics
+	var window: Control = ClassDB.instantiate("TelemetryConsentDialog")
+	if c in ["camera_before", "camera_layer", "camera_view"]:
+		var camera := Camera2D.new()
+		camera.position = Vector2(900, 500)
+		camera.zoom = Vector2(1.5, 1.5)
+		add_child(camera)
+	if c in ["layer", "camera_layer", "answered_layer"]:
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		add_child(layer)
+		window.hide()
+		layer.add_child(window)
+	elif c == "answered_before":
+		add_child(window)
+	else:
+		window.hide()
+		if c in ["view", "camera_view"]:
+			window.top_level = true # What the engine does in blazium 1106 and 1107.
+		add_child(window)
+	if c.begins_with("answered"):
+		if not Analytics.has_consent_choice():
+			analytics.set_telemetry_consent({"crashes": true, "errors": true, "performance": true, "usage": true})
+		say("PLACED %s has an answer %s, window on the screen %s" % [c, Analytics.has_consent_choice(), window.is_visible_in_tree()])
+		return
+	if not Analytics.has_consent_choice() or window.is_answer_outdated():
+		window.open_dialog()
+	await frames(15)
+	if c in ["view", "camera_view"]:
+		var view := get_viewport().get_canvas_transform().affine_inverse()
+		window.rotation = view.get_rotation()
+		window.scale = view.get_scale()
+		window.position = view.origin
+		await frames(5)
+	var seen: Rect2 = window.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, window.size)
+	say("PLACED %s covers %s of %s" % [c, seen, get_viewport_rect().size])
+	await shot("placed-" + c)

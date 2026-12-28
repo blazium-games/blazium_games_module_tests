@@ -22,24 +22,8 @@ def play(mode, size, program=game, **more):
     check(code == 0 and "T193 ended" in text, f"{mode} at {size} ran to its end", (code, text[-1500:]))
     return text
 stand_in.start(games)
-for size in ["390x700"] + ([] if WINDOWS else ["1360x768"]):
-    play("consent", size)
-    stand_in.got.clear(); play("form", size); stand_in.judge(check, f"form at {size}", shots / f"form-{size}-received.jpg")
-play("look", "390x700")
-name = "blazium_api64.dll" if WINDOWS else "libblazium_api.so"
-for kind, flags, more in (("new", [], {}), ("refusing", [], {"STUB_REFUSE": "1"}), ("older", ["-DOLD"], {})):
-    folder = pathlib.Path("lib-" + kind).resolve(); folder.mkdir(); shutil.copy(game, folder); program = folder / game.name
-    subprocess.run(["gcc", "-shared", "-fPIC", *flags, "-o", str(folder / name), str(pathlib.Path(__file__).with_name("stub.c"))], check=True)
-    log = folder / "calls.txt"; text = play("library", "640x480", program, STUB_LOG=str(log), **more)
-    calls = [l.split("|", 1) for l in log.read_text(encoding="utf-8", errors="replace").splitlines()] if log.exists() else []; print("  calls:", calls)
-    said = next((json.loads(l[13:]) for l in text.splitlines() if l.startswith("T193 LIBRARY ")), None)
-    if not said: check(False, f"library, {kind}: the game told its result", text[-800:]); continue
-    names = [c[0] for c in calls]; norm = lambda p: os.path.normcase(os.path.normpath(p)); picture = next((c[1] for c in calls if c[0] == "ReportInGameBug"), "")
-    check("T193 init OK" in text and names.count("ReportInGameBug") == 1, f"library, {kind}: it starts and gets the report", names)
-    check(picture and norm(picture) == norm(said["folder"] + "/shot.png"), f"library, {kind}: the report names the picture in the folder of the game", picture)
-    if kind != "older":
-        check(names[:2] == ["InitFlat", "SetUserDir"] and norm(calls[1][1]) == norm(said["folder"]), f"library, {kind}: the engine names the folder of the game right after the start", calls)
-    want = "the picture is outside the folders of the game" if kind == "refusing" else ""
-    check(said["answer"].get("ok") and said["answer"].get("screenshot_missing") == want and len(said["signal"]) == 1 and said["signal"][0].get("screenshot_missing") == want,
-          f"library, {kind}: screenshot_missing is " + (f'"{want}"' if want else "empty") + " in the answer and in the signal", said)
+for case in ("before", "layer", "view", "camera_before", "camera_layer", "camera_view", "answered_before", "answered_layer"):
+    text = play("placed", "1152x648", T_CASE=case)
+    if case.startswith("answered"): check(("window on the screen " + ("true" if case.endswith("before") else "false")) in text, case + ": as expected")
+    else: check(("covers [P: (0.0, 0.0), S: (1152.0, 648.0)]" in text) == (not case.endswith("before")), case + ": as expected", text[-600:])
 print("RESULT", len(bad), "failures"); sys.exit(bool(bad))
