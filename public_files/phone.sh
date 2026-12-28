@@ -17,6 +17,8 @@ printf '127.0.0.1 localhost\n::1 ip6-localhost\n10.0.2.2 api.blazium.online\n' >
 for i in $(seq 30); do adb shell ping -c 1 -W 2 api.blazium.online 2>&1 | grep -q "PING.*10.0.2.2" && break; sleep 3; done
 adb shell ping -c 1 -W 2 api.blazium.online | head -1 | grep -q 10.0.2.2 || { echo "the address is not the stand-in"; exit 1; }
 adb shell wm size 390x844; adb shell wm density 160; sleep 5; adb shell getprop ro.build.version.release
-adb shell am get-config | head -2
+# The emulator has a key device all the same. It goes away with its file.
+for i in $(seq 0 20); do adb shell "getevent -lp /dev/input/event$i 2> /dev/null" | grep -qw KEY_Q && adb shell "getevent -lp /dev/input/event$i | grep name; rm /dev/input/event$i"; done; sleep 4
+adb shell am get-config | head -1; adb shell am get-config | grep -q nokeys || adb shell dumpsys input | grep -E '^ *(-?[0-9]+: |Classes|KeyboardType)' | head -60
 adb install -r games/game.apk
 python3 -u public_files/phone.py games
