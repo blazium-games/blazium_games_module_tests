@@ -95,7 +95,10 @@ func _ready() -> void:
 func consent() -> void:
 	var window: Control = ClassDB.instantiate("TelemetryConsentDialog")
 	window.hide()
-	add_child(window)
+	# In a layer of its own it gets the size of the screen. Right under a Node2D it would have none.
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(window)
 	window.open_dialog()
 	await frames(15)
 	var room := get_viewport_rect()
@@ -105,6 +108,7 @@ func consent() -> void:
 		var label: Label = window.find_child(part, true, false)
 		check(label.text == WORDS[part], "%s shows the new words %s" % [part, place], label.text)
 	check(room.encloses(panel.get_global_rect()), "the window is inside the screen " + place, panel.get_global_rect())
+	check(window.size == room.size and absf(panel.get_global_rect().get_center().x - room.get_center().x) <= 1, "the window is in the middle, and the game behind it is dark " + place, [window.size, panel.get_global_rect()])
 	var wide := []
 	var cut := []
 	for control: Control in window.find_children("*", "Control", true, false):

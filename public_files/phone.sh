@@ -5,6 +5,8 @@ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sud
 export ANDROID_AVD_HOME=$PWD/avd; mkdir -p avd shots; TOOLS=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | head -1); export PATH=$TOOLS:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 IMAGE="system-images;android-$API;google_apis;x86_64"
 sdkmanager emulator "$IMAGE" < /dev/null > sdk.txt 2>&1 || tail -3 sdk.txt; echo no | avdmanager create avd -n p -k "$IMAGE" -d pixel_6 | tail -1
+# A phone has no keys. With them the engine leaves the keyboard on the screen away.
+sed -i '/^hw.keyboard *=/d' avd/p.avd/config.ini; echo 'hw.keyboard=no' >> avd/p.avd/config.ini
 adb start-server
 emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > shots/emulator.log 2>&1 &
 timeout 300 adb wait-for-device || { tail -20 shots/emulator.log; exit 1; }
@@ -15,5 +17,6 @@ printf '127.0.0.1 localhost\n::1 ip6-localhost\n10.0.2.2 api.blazium.online\n' >
 for i in $(seq 30); do adb shell ping -c 1 -W 2 api.blazium.online 2>&1 | grep -q "PING.*10.0.2.2" && break; sleep 3; done
 adb shell ping -c 1 -W 2 api.blazium.online | head -1 | grep -q 10.0.2.2 || { echo "the address is not the stand-in"; exit 1; }
 adb shell wm size 390x844; adb shell wm density 160; sleep 5; adb shell getprop ro.build.version.release
+adb shell am get-config | head -2
 adb install -r games/game.apk
 python3 -u public_files/phone.py games
