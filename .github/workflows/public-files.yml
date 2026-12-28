@@ -1,0 +1,113 @@
+name: Public files of a release
+
+# Exports a small game with the public files of a release and uses it on Windows, Linux and Android.
+# Every address of the game leads to a stand-in on the runner.
+
+on:
+  push:
+    branches: ["public-files-*"]
+
+permissions:
+  contents: read
+
+env:
+  TAG: v0.9.193
+
+jobs:
+  prepare:
+    name: Export the games
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Export
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: set -o pipefail; python3 -u public_files/prepare.py "$TAG" games 2>&1 | tee prepare.txt; ! grep -q "^FAIL" prepare.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: games
+          path: games
+          retention-days: 3
+
+  windows-and-forms:
+    name: Consent window, bug form and library on ${{ matrix.os }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: games
+          path: games
+      - name: The service is this computer
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then echo "127.0.0.1 api.blazium.online" >> /c/Windows/System32/drivers/etc/hosts
+          else echo "127.0.0.1 api.blazium.online" | sudo tee -a /etc/hosts; sudo sysctl -w net.ipv4.ip_unprivileged_port_start=443; sudo apt-get update -qq; sudo apt-get install -yqq xvfb libgl1-mesa-dri > /dev/null; fi
+      - name: Play
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then python -u public_files/desk.py games; else xvfb-run -a -s "-screen 0 1600x1000x24" python3 -u public_files/desk.py games; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-${{ matrix.os }}
+          path: shots
+          retention-days: 30
+
+  sessions:
+    name: Performance data and play sessions on ${{ matrix.os }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: games
+          path: games
+      - name: Play
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then python -u public_files/sessions.py games
+          else sudo apt-get update -qq; sudo apt-get install -yqq xvfb libgl1-mesa-dri > /dev/null; xvfb-run -a -s "-screen 0 1600x1000x24" python3 -u public_files/sessions.py games; fi
+
+  phone:
+    name: A finger on Android
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: games
+          path: games
+      - run: bash public_files/phone.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-phone
+          path: shots
+          retention-days: 30
