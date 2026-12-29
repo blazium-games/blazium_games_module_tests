@@ -1,0 +1,58 @@
+name: Pictures of the Hub
+
+on:
+  push:
+    branches: ["hub-terms-notice"]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: tests
+      - uses: actions/checkout@v5
+        with:
+          repository: blazium-games/blazium-hub
+          ref: fix/terms-notice
+          path: hub
+          persist-credentials: false
+      - name: Get the public editor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0 openbox
+          url="$(cd hub && GITHUB_OUTPUT="" python3 ci/resolve_engine_build.py | sed -n 's/^linux_url=//p')"
+          echo "$url"
+          curl -fsSL "$url" -o editor.zip
+          unzip -q editor.zip -d editor
+          bin="$(find "$PWD/editor" -type f -name 'blazium*x86_64' | head -n1)"
+          chmod +x "$bin"
+          echo "BIN=$bin" >> "$GITHUB_ENV"
+      - name: Take the pictures
+        run: |
+          set -euo pipefail
+          git -C hub rev-parse HEAD
+          cp tests/hub_pictures/pictures.gd hub/pictures.gd
+          sed -i '/^SystemTray=/a Pictures="*res://pictures.gd"' hub/project.godot
+          "$BIN" --headless --path hub --import > import.log 2>&1 || tail -20 import.log
+          mkdir -p home out
+          set +e
+          HOME="$PWD/home" XDG_DATA_HOME="$PWD/home/data" xvfb-run -a -s '-screen 0 1920x1200x24' bash -c 'openbox & sleep 1; timeout 400 "$BIN" --rendering-driver opengl3 --path hub -- --demo' > run.log 2>&1
+          code=$?
+          grep -E '^(ok|FAILED|pictures)|SCRIPT ERROR|Parse' run.log
+          find home -name '*.png' -path '*pictures*' -exec cp {} out/ \;
+          cp run.log out/
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hub-pictures
+          path: out
+          retention-days: 14
