@@ -4,7 +4,16 @@ extends EditorPlugin
 
 
 func _enter_tree() -> void:
+	printerr("step plugin on")
 	_run.call_deferred()
+	_watch.call_deferred()
+
+
+func _watch() -> void:
+	for i in 10:
+		await _wait(20.0)
+		get_tree().root.get_texture().get_image().save_png(OS.get_environment("SHOTS").path_join("%s-watch-%d.png" % [OS.get_environment("SHOTS_NAME"), i]))
+		printerr("step watch ", i)
 
 
 func _wait(seconds: float) -> void:
@@ -34,22 +43,26 @@ func _press(key: Key, shift := false) -> void:
 func _shoot(picture: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_tree().root.get_texture().get_image().save_png(OS.get_environment("SHOTS").path_join(picture + ".png"))
-	print("picture ", picture)
+	printerr("picture ", picture)
 
 
 func _run() -> void:
-	while EditorInterface.get_resource_filesystem().is_scanning():
+	for i in 60:
+		if not EditorInterface.get_resource_filesystem().is_scanning():
+			break
 		await _wait(0.5)
+	printerr("step scanned")
 	await _wait(4.0)
 	for window in get_tree().root.find_children("*", "Window", true, false):
 		if window.visible:
-			print("window ", window.get_class(), " ", window.title)
+			printerr("window ", window.get_class(), " ", window.title)
 			window.hide()
 	var project: String = OS.get_environment("SHOTS_NAME")
 	for scene in DirAccess.get_files_at("res://scenes"):
 		if not scene.ends_with(".tscn"):
 			continue
 		EditorInterface.open_scene_from_path("res://scenes/" + scene)
+		printerr("step opened ", scene)
 		await _wait(2.5)
 		var root := EditorInterface.get_edited_scene_root()
 		var three := root is Node3D or not root.find_children("*", "VisualInstance3D", true, false).is_empty()
@@ -68,6 +81,7 @@ func _run() -> void:
 					break
 		_press(KEY_F, not three)
 		await _wait(1.0)
+		printerr("step framed")
 		selection.clear()
 		var lights := root.find_children("*", "Light3D", true, false)
 		var one: Node = lights[0] if lights else root
