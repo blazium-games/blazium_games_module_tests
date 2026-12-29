@@ -1,0 +1,58 @@
+name: Pictures of the engine
+
+on:
+  push:
+    branches: ["engine-store-pictures"]
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    env:
+      VERSION: 0.9.198
+    steps:
+      - uses: actions/checkout@v5
+      - name: Get the public editor
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0
+          curl -fsSL "https://github.com/blazium-games/blazium/releases/download/v${VERSION}/BlaziumEditor_v${VERSION}_linux.x86_64.zip" -o editor.zip
+          unzip -q editor.zip -d editor
+          bin="$(find "$PWD/editor" -type f -iname 'blazium*' ! -name '*.console' | head -n1)"
+          chmod +x "$bin"
+          echo "BIN=$bin" >> "$GITHUB_ENV"
+      - name: Take the pictures
+        run: |
+          set -uo pipefail
+          mkdir -p out home
+          export SHOTS="$PWD/out" HOME="$PWD/home"
+          "$BIN" --version
+          for t in template_3d_city template_3d_racing template_3d_exploration template_3d_card_battle template_3d_platformer template_2d_platformer template_2d_tower_defense template_3d_vehicle; do
+            export SHOTS_NAME="${t#template_}"
+            git clone -q --depth 1 "https://github.com/blazium-games/$t.git" "work/$t" || continue
+            p="work/$t"
+            timeout 200 "$BIN" --headless --path "$p" --import > "out/$t.log" 2>&1
+            for s in "$p"/scenes/*.tscn; do
+              export SHOTS_SCENE="$(basename "$s" .tscn)"
+              cp "$p/project.blazium" keep
+              cp engine_pictures/game.gd "$p/shots_game.gd"
+              sed -i '/^\[autoload\]/a ShotsGame="*res://shots_game.gd"' "$p/project.blazium"
+              timeout 120 xvfb-run -a -s '-screen 0 1920x1080x24' "$BIN" --rendering-driver opengl3 --resolution 1920x1080 --position 0,0 --path "$p" "res://scenes/$SHOTS_SCENE.tscn" >> "out/$t.log" 2>&1
+              cp keep "$p/project.blazium"; rm "$p/shots_game.gd"*
+            done
+            mkdir -p "$p/addons/shots"; cp engine_pictures/plugin.* "$p/addons/shots/"
+            printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/shots/plugin.cfg")\n' >> "$p/project.blazium"
+            timeout 240 xvfb-run -a -s '-screen 0 1920x1080x24' "$BIN" --editor --rendering-driver opengl3 --resolution 1920x1080 --position 0,0 --path "$p" >> "out/$t.log" 2>&1
+            grep -E '^(picture|window|game done)|SCRIPT ERROR|Parse' "out/$t.log" | sort | uniq -c
+          done
+          ls out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-pictures
+          path: out
+          retention-days: 14
