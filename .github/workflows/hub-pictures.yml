@@ -46,6 +46,12 @@ jobs:
           set +e
           HOME="$PWD/home" XDG_DATA_HOME="$PWD/home/data" xvfb-run -a -s '-screen 0 1920x1200x24' bash -c 'openbox & sleep 1; timeout 400 "$BIN" --rendering-driver opengl3 --path hub -- --demo' > run.log 2>&1
           code=$?
+          python3 tests/hub_pictures/service.py > service.log 2>&1 &
+          sleep 1
+          HUB_STEP_SERVICE=1 HUB_STEP_FILE="$PWD/accepted" BLAZIUM_API_BASE=http://127.0.0.1:8199 HOME="$PWD/home" XDG_DATA_HOME="$PWD/home/service" xvfb-run -a -s '-screen 0 1920x1200x24' bash -c 'openbox & sleep 1; timeout 200 "$BIN" --rendering-driver opengl3 --path hub' > service_run.log 2>&1
+          code=$((code + $?))
+          cat service.log
+          cat service_run.log >> run.log
           grep -E '^(ok|FAILED|pictures)|SCRIPT ERROR|Parse' run.log
           find home -name '*.png' -path '*pictures*' -exec cp {} out/ \;
           cp run.log out/
