@@ -32,8 +32,8 @@ jobs:
           echo "$url"
           curl -fsSL "$url" -o editor.zip
           unzip -q editor.zip -d editor
-          bin="$(find "$PWD/editor" -type f -name 'blazium*x86_64' | head -n1)"
-          chmod +x "$bin"
+          bin="$(find "$PWD/editor" -type f -iname 'blazium*' ! -name '*.console' | head -n1)"
+          ls -R editor | head; chmod +x "$bin"
           echo "BIN=$bin" >> "$GITHUB_ENV"
       - name: Take the pictures
         run: |
