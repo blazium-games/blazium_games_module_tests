@@ -31,7 +31,7 @@ jobs:
           mkdir -p out home
           export SHOTS="$PWD/out" HOME="$PWD/home"
           "$BIN" --version
-          for t in template_3d_city template_3d_racing template_3d_exploration template_3d_card_battle template_3d_platformer template_2d_platformer template_2d_tower_defense template_3d_vehicle; do
+          for t in template_3d_platformer template_3d_city template_3d_racing template_2d_platformer template_2d_tower_defense; do
             export SHOTS_NAME="${t#template_}"
             git clone -q --depth 1 "https://github.com/blazium-games/$t.git" "work/$t" || continue
             p="work/$t"
@@ -41,7 +41,7 @@ jobs:
               cp "$p/project.blazium" keep
               cp engine_pictures/game.gd "$p/shots_game.gd"
               sed -i '/^\[autoload\]/a ShotsGame="*res://shots_game.gd"' "$p/project.blazium"
-              timeout 120 xvfb-run -a -s '-screen 0 1920x1080x24' "$BIN" --rendering-driver opengl3 --resolution 1920x1080 --position 0,0 --path "$p" "res://scenes/$SHOTS_SCENE.tscn" >> "out/$t.log" 2>&1
+              false && timeout 120 xvfb-run -a -s '-screen 0 1920x1080x24' "$BIN" --rendering-driver opengl3 --resolution 1920x1080 --position 0,0 --path "$p" "res://scenes/$SHOTS_SCENE.tscn" >> "out/$t.log" 2>&1
               cp keep "$p/project.blazium"; rm "$p/shots_game.gd"*
             done
             mkdir -p "$p/addons/shots"; cp engine_pictures/plugin.* "$p/addons/shots/"

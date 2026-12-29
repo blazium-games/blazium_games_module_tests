@@ -41,7 +41,8 @@ func _press(key: Key, shift := false) -> void:
 
 
 func _shoot(picture: String) -> void:
-	await RenderingServer.frame_post_draw
+	await _wait(0.5)
+	RenderingServer.force_draw()
 	get_tree().root.get_texture().get_image().save_png(OS.get_environment("SHOTS").path_join(picture + ".png"))
 	printerr("picture ", picture)
 
@@ -81,10 +82,23 @@ func _run() -> void:
 					break
 		_press(KEY_F, not three)
 		await _wait(1.0)
+		if three and editor:
+			var at: Vector2 = editor.get_global_rect().get_center()
+			for i in 5:
+				for down in [true, false]:
+					var wheel := InputEventMouseButton.new()
+					wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+					wheel.position = at
+					wheel.global_position = at
+					wheel.pressed = down
+					get_tree().root.push_input(wheel)
+			await _wait(1.5)
 		printerr("step framed")
 		selection.clear()
-		var lights := root.find_children("*", "Light3D", true, false)
-		var one: Node = lights[0] if lights else root
+		var one: Node = root
+		for part in root.find_children("*", "MeshInstance3D" if three else "Sprite2D", false):
+			one = part
+			break
 		selection.add_node(one)
 		EditorInterface.edit_node(one)
 		await _wait(1.0)
